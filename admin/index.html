@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>批发后台 · Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+/* ===== v1.5 design tokens (shared with client app) ===== */
+:root{
+  /* surfaces */
+  --bg:#f5f6f8; --bg-alt:#eceef2; --card:#ffffff; --card-hi:#fbfbfd;
+  --line:#e4e7ec; --line-soft:#eef0f4; --line-strong:#d3d8e0;
+  /* text */
+  --text:#0f172a; --text-2:#334155; --muted:#64748b; --muted-2:#94a3b8;
+  /* brand */
+  --primary:#0f2942; --primary-2:#1e3a5f; --primary-3:#2b4d7c; --primary-soft:#eaf0f7;
+  --accent:#c9a227; --accent-2:#e0b93a; --accent-soft:#fdf6e3;
+  /* state */
+  --danger:#dc2626; --danger-soft:#fee2e2;
+  --ok:#059669; --ok-soft:#d1fae5;
+  --info:#2563eb; --info-soft:#dbeafe;
+  --purple:#6d28d9; --purple-soft:#ede9fe;
+  --warn:#d97706; --warn-soft:#fef3c7;
+  /* elevation */
+  --sh-1:0 1px 2px rgba(15,23,42,.04), 0 1px 1px rgba(15,23,42,.03);
+  --sh-2:0 2px 6px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
+  --sh-3:0 8px 20px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04);
+  --sh-4:0 16px 40px rgba(15,23,42,.12), 0 4px 12px rgba(15,23,42,.06);
+  /* radius */
+  --r-sm:6px; --r-md:10px; --r-lg:14px; --r-xl:20px; --r-pill:999px;
+  /* layout */
+  --hdr-h:56px; --max-w:1200px;
+  /* legacy aliases (used by inline styles / JS-generated markup) */
+  --pri:var(--primary); --acc:var(--accent); --err:var(--danger);
+}
+*{box-sizing:border-box}
+::selection{background:var(--accent-soft);color:var(--primary)}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:
+    radial-gradient(1200px 480px at 80% -10%, #eef2f7 0%, rgba(238,242,247,0) 60%),
+    var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.5;
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+
+/* ===== header ===== */
+header{
+  background:linear-gradient(100deg,var(--primary) 0%,var(--primary-2) 60%,var(--primary-3) 100%);
+  color:#fff;padding:0 20px;min-height:var(--hdr-h);display:flex;align-items:center;gap:16px;
+  position:sticky;top:0;z-index:20;box-shadow:var(--sh-3);
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;
+  background:linear-gradient(90deg,var(--accent),var(--accent-2),transparent 70%);opacity:.85}
+header h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;
+  font-weight:800;font-size:15px;color:var(--primary);
+  background:linear-gradient(145deg,var(--accent-2),var(--accent));box-shadow:0 2px 8px rgba(201,162,39,.4)}
+nav{display:flex;gap:4px}
+nav button{background:transparent;border:0;color:rgba(255,255,255,.72);padding:7px 14px;border-radius:var(--r-pill);
+  cursor:pointer;font-size:14px;font-family:inherit;font-weight:500;transition:background .18s,color .18s}
+nav button:hover{background:rgba(255,255,255,.12);color:#fff}
+nav button.on{background:rgba(255,255,255,.18);color:#fff;font-weight:650;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.spacer{flex:1}
+header .act{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#fff}
+header .act:hover{background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.34)}
+
+/* ===== layout ===== */
+main{max-width:var(--max-w);margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:16px 18px;
+  margin-bottom:16px;box-shadow:var(--sh-1);transition:box-shadow .2s,border-color .2s}
+.card:hover{box-shadow:var(--sh-2);border-color:var(--line-strong)}
+.card h3{letter-spacing:.2px}
+.grid{display:grid;gap:16px}
+.stats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:2px}
+.stat{position:relative;background:linear-gradient(180deg,var(--card),var(--card-hi));border:1px solid var(--line);
+  border-radius:var(--r-lg);padding:16px 18px;box-shadow:var(--sh-1);overflow:hidden;transition:transform .18s,box-shadow .18s}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--accent),var(--accent-2))}
+.stat:hover{transform:translateY(-2px);box-shadow:var(--sh-3)}
+.stat .n{font-size:26px;font-weight:750;color:var(--primary);letter-spacing:-.5px;line-height:1.15}
+.stat .l{font-size:12px;color:var(--muted);margin-top:4px;font-weight:500}
+
+/* ===== tables ===== */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;background:var(--bg-alt);font-size:11px;letter-spacing:.4px;
+  text-transform:uppercase;position:sticky;top:0;z-index:1}
+tbody tr{transition:background .14s}
+tbody tr:hover{background:var(--card-hi)}
+tr.click{cursor:pointer}
+tr.click:hover{background:var(--primary-soft)}
+
+/* ===== tags ===== */
+.tag{display:inline-block;padding:3px 9px;border-radius:var(--r-pill);font-size:11px;font-weight:650;
+  border:1px solid transparent;white-space:nowrap}
+.tag.p{background:var(--warn-soft);color:#92400e;border-color:#fde68a}
+.tag.c{background:var(--info-soft);color:#1e40af;border-color:#bfdbfe}
+.tag.s{background:var(--purple-soft);color:#5b21b6;border-color:#ddd6fe}
+.tag.d{background:var(--ok-soft);color:#065f46;border-color:#a7f3d0}
+.tag.x{background:var(--danger-soft);color:#991b1b;border-color:#fecaca}
+
+/* ===== buttons / inputs ===== */
+button.act,select.act,input.act{padding:7px 12px;border-radius:var(--r-md);border:1px solid var(--line-strong);
+  background:var(--card);font-size:13px;cursor:pointer;font-family:inherit;color:var(--text-2);font-weight:500;
+  white-space:nowrap;
+  transition:background .16s,border-color .16s,box-shadow .16s,transform .1s}
+button.act:hover,select.act:hover{background:var(--card-hi);border-color:var(--muted-2);box-shadow:var(--sh-1)}
+button.act:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+button.act:active{transform:translateY(1px)}
+button.pri{background:linear-gradient(145deg,var(--primary-2),var(--primary));color:#fff;border-color:var(--primary);
+  font-weight:650;box-shadow:var(--sh-1)}
+button.pri:hover{background:linear-gradient(145deg,var(--primary-3),var(--primary-2));box-shadow:var(--sh-2);border-color:var(--primary-2)}
+button.danger{background:var(--danger-soft);color:#991b1b;border-color:#fecaca}
+button.danger:hover{background:#fdd;box-shadow:var(--sh-1)}
+input,select,textarea{font-family:inherit;color:var(--text)}
+input.f,select.f,textarea.f{width:100%;padding:11px 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);
+  font-size:14px;background:var(--card);transition:border-color .16s,box-shadow .16s}
+input.f:focus,select.f:focus,textarea.f:focus{outline:0;border-color:var(--primary-3);box-shadow:0 0 0 3px var(--primary-soft)}
+label{font-size:12px;color:var(--muted);display:block;margin:10px 0 5px;font-weight:500}
+.btn{width:100%;padding:13px;border-radius:var(--r-md);border:0;color:#fff;font-weight:650;font-size:15px;
+  cursor:pointer;margin-top:14px;font-family:inherit;letter-spacing:.3px;
+  background:linear-gradient(145deg,var(--primary-2),var(--primary));box-shadow:var(--sh-2);transition:box-shadow .18s,transform .1s}
+.btn:hover{box-shadow:var(--sh-3)}
+.btn:active{transform:translateY(1px)}
+
+/* ===== drawers ===== */
+.drawer{position:fixed;inset:0;background:rgba(15,23,42,.5);backdrop-filter:blur(3px);
+  display:flex;align-items:center;justify-content:center;z-index:50;padding:16px;animation:fade .18s ease}
+.drawer .panel{background:var(--card);width:min(760px,94vw);max-height:90vh;overflow:auto;
+  border-radius:var(--r-xl);padding:22px;box-shadow:var(--sh-4);border:1px solid var(--line);animation:pop .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.hidden{display:none !important}
+
+/* ===== auth ===== */
+.auth{max-width:380px;margin:9vh auto;padding:0 16px}
+.auth .box{background:linear-gradient(180deg,var(--card),var(--card-hi));border:1px solid var(--line);
+  border-radius:var(--r-xl);padding:28px 26px;box-shadow:var(--sh-3);position:relative;overflow:hidden}
+.auth .box::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;
+  background:linear-gradient(90deg,var(--primary),var(--accent))}
+.auth .logo{width:52px;height:52px;border-radius:15px;font-size:24px;margin:2px auto 14px}
+.auth h2{text-align:center}
+.auth p{text-align:center}
+
+/* ===== order line rows ===== */
+.line{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.line:last-child{border-bottom:0}
+.line .n{flex:1;font-size:13px;color:var(--text-2)}
+.line input.q{width:72px;padding:6px;text-align:center;border:1px solid var(--line-strong);border-radius:var(--r-sm);font-size:13px}
+.line input.p{width:84px;padding:6px;text-align:right;border:1px solid var(--line-strong);border-radius:var(--r-sm);font-size:13px}
+.line input.q:focus,.line input.p:focus{outline:0;border-color:var(--primary-3);box-shadow:0 0 0 3px var(--primary-soft)}
+.line .lt{width:86px;text-align:right;font-weight:700;color:var(--accent);font-size:14px}
+
+/* ===== filter chips (status tabs) ===== */
+.tabs-f{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+.tabs-f button{border:1px solid var(--line-strong);background:var(--card);color:var(--muted);padding:7px 14px;
+  border-radius:var(--r-pill);font-size:13px;cursor:pointer;font-family:inherit;font-weight:500;transition:all .16s}
+.tabs-f button:hover{border-color:var(--muted-2);color:var(--text-2);background:var(--card-hi)}
+.tabs-f button.on{background:linear-gradient(145deg,var(--primary-2),var(--primary));color:#fff;
+  border-color:var(--primary);font-weight:650;box-shadow:var(--sh-1)}
+
+/* ===== toast ===== */
+.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(8px);
+  background:rgba(15,23,42,.94);color:#fff;padding:11px 22px;border-radius:var(--r-pill);font-size:14px;
+  z-index:100;opacity:0;pointer-events:none;box-shadow:var(--sh-4);backdrop-filter:blur(4px);
+  transition:opacity .22s,transform .22s}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ===== filters bar ===== */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.filters input,.filters select{padding:8px 12px;border:1px solid var(--line-strong);border-radius:var(--r-md);
+  font-size:13px;background:var(--card);color:var(--text);transition:border-color .16s,box-shadow .16s}
+.filters input:focus,.filters select:focus{outline:0;border-color:var(--primary-3);box-shadow:0 0 0 3px var(--primary-soft)}
+.filters input{min-width:220px}
+
+/* ===== scrollbars ===== */
+.drawer .panel::-webkit-scrollbar,.priceBody::-webkit-scrollbar{width:10px}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:var(--r-pill);border:2px solid var(--bg)}
+*::-webkit-scrollbar-thumb:hover{background:var(--muted-2)}
+*::-webkit-scrollbar-track{background:transparent}
+
+@media (max-width:720px){
+  header{flex-wrap:wrap;gap:10px;padding:10px 14px}
+  header h1{font-size:15px}
+  nav{order:3;width:100%;overflow-x:auto;padding-bottom:2px}
+  nav button{white-space:nowrap}
+  main{padding:14px 12px 40px}
+  .filters input{min-width:0;flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+  .stat:hover{transform:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ========= CONFIG ========= -->
+<script>
+const SUPABASE_URL = 'https://zesthqhegrkssmpgvsxp.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_yzt9o3RgsWlu_4ehEPg4rg_f1iWdcsH';
+const DINGTALK_WEBHOOK = '';  // 可选，例 https://oapi.dingtalk.com/robot/send?access_token=xxx
+const NOTIFY_EMAIL = '';      // 可选，收到新订单时也发邮件（通过 Supabase Edge Function）
+// ===== 离线演示模式（本地预览，读 data/catalog.csv，无需 Supabase）=====
+const DEMO = /[?&#]demo/.test(location.search + location.hash) || /YOUR-PROJECT/.test(SUPABASE_URL);
+const DEMO_CSV = /[?&#]stress/.test(location.search + location.hash) ? '../data/catalog_stress.csv' : '../data/catalog.csv';
+const sb = (!DEMO && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+</script>
+
+<section class="auth" id="authView">
+  <div class="box">
+    <div class="logo" aria-hidden="true">批</div>
+    <h2 style="margin:0 0 4px;color:var(--pri)">后台管理</h2>
+    <p style="margin:0 0 16px;color:var(--muted);font-size:13px">管理员账号</p>
+    <label>邮箱</label>
+    <input type="email" class="f" id="loginEmail">
+    <label>密码</label>
+    <input type="password" class="f" id="loginPwd">
+    <div id="loginErr" style="color:var(--err);font-size:13px;margin-top:6px"></div>
+    <button class="btn" onclick="doLogin()">登录</button>
+  </div>
+</section>
+
+<div id="appView" class="hidden">
+<header>
+  <h1><span class="logo" aria-hidden="true">批</span>批发后台</h1>
+  <nav>
+    <button class="on" data-v="dash">工作台</button>
+    <button data-v="orders">订单</button>
+    <button data-v="products">商品</button>
+    <button data-v="customers">客户</button>
+  </nav>
+  <div class="spacer"></div>
+  <div id="who" style="opacity:.85;font-size:13px"></div>
+  <button class="act" onclick="sb.auth.signOut();location.reload()">退出</button>
+</header>
+
+<main>
+<section id="dash">
+  <div class="grid stats" id="stats"></div>
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px;color:var(--muted)">待电话确认订单</h3>
+    <div id="pendingList"></div>
+  </div>
+</section>
+
+<section id="orders" class="hidden">
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px">报表导出</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <label style="margin:0">送货日期</label>
+      <input type="date" id="repDay" class="act">
+      <button class="act pri" onclick="exportDeliveryDay()">导出「当日送货汇总」CSV</button>
+      <span style="font-size:12px;color:var(--muted)">含待送/送货中订单：客户、电话、地址、时段、明细、金额</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label style="margin:0">回款月份</label>
+      <input type="month" id="repMonth" class="act">
+      <button class="act pri" onclick="exportMonthReconcile()">导出「月度回款对账」CSV</button>
+      <span style="font-size:12px;color:var(--muted)">全月订单：金额、收款方式(现金/转账/Bancontact)、Mollie 状态、收款号</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="tabs-f" id="statusTabs">
+      <button class="on" data-s="">全部</button>
+      <button data-s="pending">待确认</button>
+      <button data-s="confirmed">已确认</button>
+      <button data-s="shipping">送货中</button>
+      <button data-s="paid">已收款</button>
+      <button data-s="cancelled">已取消</button>
+    </div>
+    <div class="filters">
+      <input id="ordSearch" placeholder="订单号 / 客户公司">
+    </div>
+    <table>
+      <thead><tr><th>订单号</th><th>客户</th><th>金额</th><th>状态</th><th>时间</th><th></th></tr></thead>
+      <tbody id="ordersBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section id="products" class="hidden">
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px">批量导入 (CSV)</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">列头必须包含：sku, category, name_fr, price_base, moq。可选列：name_nl, name_en, carton_qty, uom, tiers (<code>24:4.30;72:3.95</code>), stock_hint, image_url, <b>msrp</b>（建议零售价）, <b>brand</b>（品牌）, <b>is_new / is_bestseller</b>（1/0）, <b>images</b>（多图，用 <code>|</code> 分隔 URL）</p>
+    <input type="file" id="csvFile" accept=".csv">
+    <button class="act pri" onclick="importCsv()">导入</button>
+    <div id="csvMsg" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 8px;font-size:14px">批量传商品图（义乌市场图）</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 8px">把图片文件名改成对应 <b>SKU</b>（如 <code>MP-FAN-001.jpg</code>），一次多选上传；系统按文件名匹配 SKU，传到 Supabase Storage 并自动写入商品图。jpg/png/webp，建议 ≤ 500KB/张。</p>
+    <input type="file" id="imgFiles" accept="image/*" multiple>
+    <label style="display:inline-flex;align-items:center;gap:6px;margin:0 10px;font-size:13px;color:var(--text)">
+      <input type="checkbox" id="imgOverwrite" checked style="width:auto"> 覆盖已有图
+    </label>
+    <button class="act pri" onclick="uploadImages()">上传匹配图片</button>
+    <div id="imgMsg" style="margin-top:8px;font-size:12px;color:var(--muted)"></div>
+  </div>
+  <div class="card">
+    <div class="filters">
+      <input id="prodSearch" placeholder="搜索 SKU / 名称">
+      <select id="prodCat">
+        <option value="">全部品类</option>
+        <option value="rc">遥控车</option>
+        <option value="plush">毛绒玩具</option>
+        <option value="etoy">电子玩具</option>
+        <option value="appliance">小家电</option>
+        <option value="toy">玩具</option>
+        <option value="electronics">电子</option>
+        <option value="3c">3C</option>
+        <option value="luggage">行李箱</option>
+        <option value="houseware">家居日用</option>
+        <option value="kitchen">厨房用品</option>
+        <option value="stationery">文具办公</option>
+        <option value="hardware">五金工具</option>
+        <option value="lighting">灯具照明</option>
+        <option value="textile">家纺布艺</option>
+        <option value="beauty">美妆个护</option>
+        <option value="pet">宠物用品</option>
+        <option value="auto">汽车用品</option>
+        <option value="sports">运动户外</option>
+        <option value="garden">园艺户外</option>
+        <option value="party">节庆派对</option>
+        <option value="baby">母婴用品</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>SKU</th><th>品类</th><th>名称(FR)</th><th>品牌</th><th>批发价 €</th><th>零售价 €</th><th>MOQ</th><th>整箱</th><th>阶梯</th><th>标签</th><th></th></tr></thead>
+      <tbody id="prodBody"></tbody>
+    </table>
+    <div id="prodPager" style="display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap"></div>
+  </div>
+</section>
+
+<section id="customers" class="hidden">
+  <div class="card">
+    <p style="margin:0 0 8px;font-size:13px;color:var(--muted)">客户在 <a href="../app/" target="_blank">客户端</a> 用邀请码 <code>BRU-WHOLESALE-2026</code>（可改）注册，或在此处新增账号。建议：把首批老客户名单发给 agent 批量创建。</p>
+    <button class="act pri" onclick="addCustomer()">+ 新增客户</button>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>公司</th><th>邮箱</th><th>电话</th><th>地址</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody id="custBody"></tbody>
+    </table>
+  </div>
+</section>
+</main>
+</div>
+
+<!-- order detail drawer -->
+<div class="drawer hidden" id="ordDrawer">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="ordHead" style="margin:0">订单</h3>
+      <button class="act" onclick="document.getElementById('ordDrawer').classList.add('hidden')">关闭</button>
+    </div>
+    <div id="ordInfo" style="font-size:13px;color:var(--muted);margin:8px 0 12px;line-height:1.6"></div>
+    <h4 style="margin:12px 0 6px;font-size:13px">明细（可改数量/单价）</h4>
+    <div id="ordItems"></div>
+    <label>整单折让 € (正数扣减)</label>
+    <input class="f" type="number" step="0.01" id="ordDiscount" value="0">
+    <label>备注</label>
+    <textarea class="f" id="ordNote" rows="2"></textarea>
+    <label>银行付款链接（可选，粘贴 KBC/Belfius/ING 生成的链接）</label>
+    <input class="f" type="text" id="ordBankLink" placeholder="https://…">
+    <div style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafcff">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b style="font-size:13px">在线收款 · Bancontact (Mollie)</b>
+        <span id="mollieStatus" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="act pri" onclick="genBancontact()">生成 Bancontact 付款链接</button>
+      </div>
+      <div id="ordPayLink" class="hidden" style="margin-top:8px">
+        <input class="f" type="text" id="ordPayUrl" readonly style="font-size:12px">
+        <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+          <button class="act" onclick="copyPayUrl()">复制链接</button>
+          <button class="act" onclick="sendPayWhatsapp()">WhatsApp 发客户</button>
+          <button class="act" onclick="sendPayEmail()">邮件发客户</button>
+        </div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin:8px 0 0">链接经 Mollie 收款，客户付成功会自动回写「已收款」；也可复制后微信/电话发给客户。</p>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:10px 0;font-weight:700;font-size:15px">
+      <span>应收金额</span><span id="ordTotal" style="color:var(--acc)">€0.00</span>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="act pri" onclick="saveOrder('confirmed')">电话确认完成</button>
+      <button class="act" onclick="saveOrder('shipping')">已发货</button>
+      <button class="act" onclick="saveOrder('paid')">收到款项（现金/转账）</button>
+      <button class="act" onclick="printDeliveryNote()">🖨 打印送货单</button>
+      <button class="act danger" onclick="saveOrder('cancelled')">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- customer prices drawer -->
+<div class="drawer hidden" id="priceDrawer">
+  <div class="panel">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="priceHead" style="margin:0">客户专属价</h3>
+      <button class="act" onclick="$('priceDrawer').classList.add('hidden')">关闭</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:6px 0 10px">为该客户逐款设定协议价（留空 = 走正常批发/阶梯价）。保存后客户登录即刻看到「专属价」。</p>
+    <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px">
+      <table><thead><tr><th>SKU</th><th>名称</th><th>批发底价</th><th>专属价 €</th></tr></thead>
+      <tbody id="priceBody"></tbody></table>
+    </div>
+    <button class="btn" onclick="savePrices()">保存专属价</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let CURRENT_ORDER = null, ORDER_ITEMS = [], PRODUCTS = [], CUSTOMERS = [], CURRENT_CUST = {};
+const ST_MAP = {pending:['待确认','p'],confirmed:['已确认','c'],shipping:['送货中','s'],paid:['已收款','d'],cancelled:['已取消','x']};
+const CAT_ZH = {appliance:'小家电',toy:'玩具',electronics:'电子','3c':'3C',luggage:'行李箱',houseware:'家居日用',kitchen:'厨房用品',stationery:'文具办公',hardware:'五金工具',lighting:'灯具照明',textile:'家纺布艺',beauty:'美妆个护',pet:'宠物用品',auto:'汽车用品',sports:'运动户外',garden:'园艺户外',party:'节庆派对',baby:'母婴用品',rc:'遥控车',plush:'毛绒玩具',etoy:'电子玩具'};
+const catZh = c => CAT_ZH[c] || c;
+
+function toast(m){const el=$('toast');el.textContent=m;el.classList.add('on');setTimeout(()=>el.classList.remove('on'),1800);}
+
+async function doLogin(){
+  const { error } = await sb.auth.signInWithPassword({ email:$('loginEmail').value.trim(), password:$('loginPwd').value });
+  if (error) { $('loginErr').textContent = '登录失败：' + error.message; return; }
+  const { data:{ user } } = await sb.auth.getUser();
+  const { data:prof } = await sb.from('profiles').select('*').eq('id',user.id).single();
+  if (!prof || prof.role !== 'admin') { $('loginErr').textContent='非管理员账号'; await sb.auth.signOut(); return; }
+  $('who').textContent = prof.company || prof.email || 'admin';
+  $('authView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  boot();
+}
+
+async function boot(){
+  if (DEMO){ await demoBoot(); return; }
+  initReportDates();
+  await Promise.all([loadDashboard(), loadOrders(), loadProducts(), loadCustomers()]);
+}
+// ===== v1.6 演示订单库（localStorage，与客户端共享，打通下单→交付整条线）=====
+const DEMO_LS = 'bwd_demo_v1';
+function demoRead(){ try{ const d=JSON.parse(localStorage.getItem(DEMO_LS)||'null'); if(d&&Array.isArray(d.orders)) return d; }catch(e){} return {orders:[],seq:0}; }
+function demoWrite(d){ try{ localStorage.setItem(DEMO_LS, JSON.stringify(d)); }catch(e){} }
+function demoStats(){
+  const all = demoRead().orders;
+  const today = new Date().toDateString();
+  const todayOrders = all.filter(o=>new Date(o.created_at).toDateString()===today);
+  const pending = all.filter(o=>o.status==='pending');
+  const unpaid = all.filter(o=>['confirmed','shipping'].includes(o.status));
+  $('stats').innerHTML = `
+    <div class="stat"><div class="n">${pending.length}</div><div class="l">待电话确认</div></div>
+    <div class="stat"><div class="n">${todayOrders.length}</div><div class="l">今日订单</div></div>
+    <div class="stat"><div class="n">€${unpaid.reduce((s,o)=>s+parseFloat(o.total),0).toFixed(2)}</div><div class="l">待收现金合计</div></div>
+    <div class="stat"><div class="n">€${all.filter(o=>o.status==='paid').reduce((s,o)=>s+parseFloat(o.total),0).toFixed(2)}</div><div class="l">累计已收款</div></div>`;
+  $('pendingList').innerHTML = pending.length ? pending.map(o=>{ const first=(o.order_items||[])[0];
+    return `<div class="line"><div class="n"><b>${o.order_no}</b> · ${first?(first.qty+'× '+first.name_snapshot+(o.order_items.length>1?' …':'')):''}<br><span style="color:var(--muted);font-size:11px">${new Date(o.created_at).toLocaleString('zh-CN')}</span></div><div class="lt">€${Number(o.total).toFixed(2)}</div><button class="act pri" onclick="openOrder('${o.id}')">处理</button></div>`; }).join('')
+    : '<div style="color:var(--muted);font-size:13px;padding:20px;text-align:center">暂无待确认订单 🎉（演示模式：可先在客户端下单）</div>';
+}
+async function demoBoot(){
+  $('authView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('who').textContent = '演示模式';
+  demoBanner();
+  initReportDates();
+  await demoLoadProducts();
+  demoStats();
+  ORDERS_CACHE = demoRead().orders; renderOrders();
+  const cb = $('custBody'); if (cb) cb.innerHTML = `<tr><td colspan="6" style="color:var(--muted);padding:16px">🧪 演示模式：无客户数据</td></tr>`;
+}
+function demoBanner(){
+  if ($('demoBanner')) return;
+  const b = document.createElement('div'); b.id='demoBanner';
+  b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:90;background:#7c3aed;color:#fff;font-size:12px;padding:7px 12px;text-align:center;box-shadow:0 -2px 10px rgba(0,0,0,.15)';
+  b.innerHTML='🧪 离线演示模式 — 读取本地 data/catalog.csv，只预览商品表，任何编辑/导入不会写库。 <a href="?" style="color:#fff;text-decoration:underline;margin-left:6px">退出演示</a>';
+  document.body.appendChild(b);
+}
+async function demoLoadProducts(){
+  try {
+    const txt = await (await fetch(DEMO_CSV)).text();
+    PRODUCTS = adminParseCsv(txt);
+  } catch(e){ console.error(e); PRODUCTS = []; }
+  renderProducts();
+}
+function adminParseCsv(text){
+  const lines = text.split(/\r?\n/).filter(l=>l.trim());
+  const head = splitCsvLine(lines[0]);
+  const out = [];
+  for (const raw of lines.slice(1)){
+    const cells = splitCsvLine(raw); const r = {}; head.forEach((h,i)=> r[h.trim()]=(cells[i]||'').trim());
+    if (!r.sku) continue;
+    const num = v => (v===''||v==null)?null:parseFloat(v);
+    const truthy = v => ['1','true','yes','y','on'].includes(String(v||'').toLowerCase());
+    out.push({
+      sku:r.sku, category:r.category, name_fr:r.name_fr, name_nl:r.name_nl, name_en:r.name_en,
+      price_base: parseFloat(r.price_base)||0, moq: parseInt(r.moq)||1, carton_qty: parseInt(r.carton_qty)||null,
+      uom:r.uom||'pce',
+      tiers:(r.tiers||'').split(';').filter(Boolean).map(x=>{const[q,u]=x.split(':');return{qty:parseInt(q),unit:parseFloat(u)};}).filter(t=>t.qty&&!isNaN(t.unit)),
+      stock_hint:r.stock_hint||'ok', image_url:r.image_url||null,
+      msrp:num(r.msrp), brand:r.brand||null, is_new:truthy(r.is_new), is_bestseller:truthy(r.is_bestseller),
+      active:(r.active||'true')!=='false'
+    });
+  }
+  return out;
+}
+function splitCsvLine(line){
+  const out=[]; let cur='', inQ=false;
+  for (let i=0;i<line.length;i++){
+    const ch=line[i];
+    if (inQ){ if(ch==='"'){ if(line[i+1]==='"'){cur+='"';i++;} else inQ=false; } else cur+=ch; }
+    else { if(ch===','){out.push(cur);cur='';} else if(ch==='"') inQ=true; else cur+=ch; }
+  }
+  out.push(cur); return out;
+}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['dash','orders','products','customers'].forEach(v=>$(v).classList.toggle('hidden', v!==b.dataset.v));
+});
+
+// ---- Dashboard ----
+async function loadDashboard(){
+  const { data:all } = await sb.from('orders').select('status, total, created_at');
+  const today = new Date().toDateString();
+  const todayOrders = (all||[]).filter(o=>new Date(o.created_at).toDateString()===today);
+  const pending = (all||[]).filter(o=>o.status==='pending');
+  const unpaid = (all||[]).filter(o=>['confirmed','shipping'].includes(o.status));
+  $('stats').innerHTML = `
+    <div class="stat"><div class="n">${pending.length}</div><div class="l">待电话确认</div></div>
+    <div class="stat"><div class="n">${todayOrders.length}</div><div class="l">今日订单</div></div>
+    <div class="stat"><div class="n">€${unpaid.reduce((s,o)=>s+parseFloat(o.total),0).toFixed(2)}</div><div class="l">待收现金合计</div></div>
+    <div class="stat"><div class="n">€${(all||[]).filter(o=>o.status==='paid').reduce((s,o)=>s+parseFloat(o.total),0).toFixed(2)}</div><div class="l">累计已收款</div></div>`;
+  const { data:pend } = await sb.from('orders').select('*, order_items(*)').eq('status','pending').order('created_at',{ascending:false});
+  $('pendingList').innerHTML = (pend && pend.length) ? pend.map(o=>{
+    const first = (o.order_items||[])[0];
+    return `<div class="line"><div class="n"><b>${o.order_no}</b> · ${first ? (first.qty+'× '+first.name_snapshot+(o.order_items.length>1?' …':'')):''}<br><span style="color:var(--muted);font-size:11px">${new Date(o.created_at).toLocaleString('zh-CN')}</span></div>
+      <div class="lt">€${o.total}</div><button class="act pri" onclick="openOrder('${o.id}')">处理</button></div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:13px;padding:20px;text-align:center">暂无待确认订单 🎉</div>';
+}
+
+// ---- Orders list ----
+let ORDERS_CACHE = [], STATUS_FILTER = '';
+async function loadOrders(){
+  const { data } = await sb.from('orders').select('*, order_items(*), profiles(*)').order('created_at',{ascending:false}).limit(200);
+  ORDERS_CACHE = data||[];
+  renderOrders();
+}
+document.getElementById('statusTabs').addEventListener('click', e=>{
+  if (e.target.tagName==='BUTTON'){
+    document.querySelectorAll('#statusTabs button').forEach(b=>b.classList.toggle('on',b===e.target));
+    STATUS_FILTER = e.target.dataset.s; renderOrders();
+  }
+});
+$('ordSearch').addEventListener('input', renderOrders);
+function renderOrders(){
+  const q = $('ordSearch').value.toLowerCase();
+  const list = ORDERS_CACHE.filter(o =>
+    (!STATUS_FILTER || o.status===STATUS_FILTER) &&
+    (!q || o.order_no.toLowerCase().includes(q) || (o.profiles && (o.profiles.company||'').toLowerCase().includes(q)))
+  );
+  $('ordersBody').innerHTML = list.map(o=>{
+    const [lbl, cls] = ST_MAP[o.status];
+    const c = o.profiles||{};
+    return `<tr class="click" onclick="openOrder('${o.id}')">
+      <td><b>${o.order_no}</b></td><td>${c.company||'—'}<br><span style="color:var(--muted);font-size:11px">${c.phone||''}</span></td>
+      <td style="color:var(--acc);font-weight:700">€${o.total}</td>
+      <td><span class="tag ${cls}">${lbl}</span></td>
+      <td style="font-size:11px;color:var(--muted)">${new Date(o.created_at).toLocaleString('zh-CN')}</td>
+      <td><button class="act">打开</button></td></tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">无匹配订单</td></tr>';
+}
+
+// ---- Order detail / actions ----
+async function openOrder(id){
+  let o;
+  if (DEMO){ o = demoRead().orders.find(x=>x.id===id); if(!o) return toast('订单不存在'); }
+  else { const r = await sb.from('orders').select('*, order_items(*), profiles(*)').eq('id',id).single(); o = r.data; }
+  CURRENT_ORDER = o; ORDER_ITEMS = (o.order_items||[]).map(x=>({...x, _qty:x.qty, _price:parseFloat(x.unit_price_snapshot)}));
+  $('ordHead').textContent = `订单 ${o.order_no} · ${ST_MAP[o.status][0]}`;
+  const c = o.profiles||{};
+  $('ordInfo').innerHTML = `客户：<b>${c.company||''}</b> · 联系人 ${c.contact_name||''} · 电话 <a href="tel:${c.phone}">${c.phone||''}</a><br>
+    地址：${o.delivery_address||''} · 时段：${o.delivery_time_pref||''}<br>
+    收款号：<b style="font-family:ui-monospace,monospace">${o.pay_reference||'—'}</b><br>
+    下单时间：${new Date(o.created_at).toLocaleString('zh-CN')}`;
+  $('ordDiscount').value = o.discount || 0;
+  $('ordNote').value = o.note || '';
+  $('ordBankLink').value = o.bank_link || '';
+  CURRENT_CUST = c;
+  renderMollieBlock(o);
+  renderOrdItems();
+  $('ordDrawer').classList.remove('hidden');
+}
+function renderMollieBlock(o){
+  const stMap = {open:'待支付', pending:'处理中', paid:'已收款 ✅', failed:'失败', expired:'已过期', canceled:'已取消'};
+  $('mollieStatus').textContent = o.mollie_payment_status ? (stMap[o.mollie_payment_status]||o.mollie_payment_status) : '未发起';
+  const box = $('ordPayLink');
+  if (o.mollie_checkout_url){ box.classList.remove('hidden'); $('ordPayUrl').value = o.mollie_checkout_url; }
+  else { box.classList.add('hidden'); $('ordPayUrl').value=''; }
+}
+async function genBancontact(){
+  if(!CURRENT_ORDER) return;
+  if (DEMO){
+    const db = demoRead(); const o = db.orders.find(x=>x.id===CURRENT_ORDER.id); if(!o) return;
+    o.mollie_checkout_url = 'https://demo.mollie.local/checkout/' + o.order_no;
+    o.mollie_payment_status = 'open';
+    demoWrite(db); CURRENT_ORDER = o; renderMollieBlock(o);
+    return toast('🧪 演示模式：已生成模拟 Bancontact 链接');
+  }
+  const btns = document.querySelectorAll('#ordDrawer .act.pri');
+  const { data, error } = await sb.functions.invoke('mollie-checkout', { body:{ action:'create', order_id: CURRENT_ORDER.id } });
+  if (error){ toast('生成失败：'+error.message); return; }
+  if (data && data.error){ toast('生成失败：'+data.error); return; }
+  toast('已生成 Bancontact 付款链接');
+  const { data:o } = await sb.from('orders').select('*').eq('id',CURRENT_ORDER.id).single();
+  CURRENT_ORDER = o; renderMollieBlock(o);
+}
+function copyPayUrl(){
+  const el = $('ordPayUrl'); el.select();
+  navigator.clipboard && navigator.clipboard.writeText(el.value).then(()=>toast('链接已复制'),()=>{try{document.execCommand('copy');toast('链接已复制');}catch(_){}});
+}
+function sendPayWhatsapp(){
+  const url = $('ordPayUrl').value; if(!url) return toast('还没有链接');
+  const phone = (CURRENT_CUST && CURRENT_CUST.phone || '').replace(/[^\d]/g,'');
+  const msg = `Bonjour，您的订单 ${CURRENT_ORDER.order_no} 金额 €${Number(CURRENT_ORDER.total).toFixed(2)}，点此用 Bancontact 在线支付：\n${url}`;
+  window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+function sendPayEmail(){
+  const url = $('ordPayUrl').value; if(!url) return toast('还没有链接');
+  const to = (CURRENT_CUST && CURRENT_CUST.email) || '';
+  const subj = `Paiement Bancontact — commande ${CURRENT_ORDER.order_no}`;
+  const body = `Bonjour，\n\n您的订单 ${CURRENT_ORDER.order_no}（金额 €${Number(CURRENT_ORDER.total).toFixed(2)}）可用 Bancontact 在线支付，点击下方链接完成：\n${url}\n\n付款成功后订单会自动标记为已收款。`;
+  window.location.href = `mailto:${to}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+}
+function renderOrdItems(){
+  let sub = 0;
+  $('ordItems').innerHTML = ORDER_ITEMS.map((it,i)=>{
+    const lt = it._qty * it._price; sub += lt;
+    return `<div class="line"><div class="n">${it.sku} · ${it.name_snapshot}</div>
+      <input class="q" type="number" value="${it._qty}" onchange="editItem(${i},'qty',this.value)">
+      <input class="p" type="number" step="0.01" value="${it._price.toFixed(2)}" onchange="editItem(${i},'price',this.value)">
+      <div class="lt">€${lt.toFixed(2)}</div>
+      <button class="act danger" onclick="dropItem(${i})">删</button></div>`;
+  }).join('');
+  const dis = parseFloat($('ordDiscount').value||'0');
+  $('ordTotal').textContent = '€' + Math.max(0, sub - dis).toFixed(2);
+  $('ordTotal').dataset.sub = sub;
+}
+function editItem(i, k, v){
+  v = parseFloat(v)||0;
+  if (k==='qty') ORDER_ITEMS[i]._qty = Math.max(1, Math.round(v));
+  else ORDER_ITEMS[i]._price = v;
+  renderOrdItems();
+}
+function dropItem(i){ ORDER_ITEMS.splice(i,1); renderOrdItems(); }
+$('ordDiscount').addEventListener('input', renderOrdItems);
+
+async function saveOrder(status){
+  const sub = parseFloat($('ordTotal').dataset.sub||'0');
+  const dis = parseFloat($('ordDiscount').value||'0');
+  const total = Math.max(0, sub - dis);
+  const stamp = {confirmed:'confirmed_at', shipping:'shipped_at', paid:'paid_at', cancelled:'cancelled_at'}[status];
+  if (DEMO){
+    const db = demoRead();
+    const o = db.orders.find(x=>x.id===CURRENT_ORDER.id);
+    if (!o) return toast('订单不存在');
+    o.status = status; o.discount = dis; o.subtotal = sub; o.total = total;
+    o.note = $('ordNote').value; o.bank_link = ($('ordBankLink').value||'').trim() || null;
+    if (stamp) o[stamp] = new Date().toISOString();
+    o.order_items = ORDER_ITEMS.map(it=>({ sku: it.sku, name_snapshot: it.name_snapshot, qty: it._qty, unit_price_snapshot: it._price, line_total: it._qty*it._price }));
+    demoWrite(db);
+    toast('已保存 · 状态：'+ST_MAP[status][0]);
+    $('ordDrawer').classList.add('hidden');
+    demoStats(); ORDERS_CACHE = db.orders; renderOrders();
+    return;
+  }
+  const upd = { status, discount:dis, subtotal:sub, total, note:$('ordNote').value, bank_link:($('ordBankLink').value||'').trim() || null };
+  if (stamp) upd[stamp] = new Date().toISOString();
+  const { error } = await sb.from('orders').update(upd).eq('id', CURRENT_ORDER.id);
+  if (error) { toast('保存失败：'+error.message); return; }
+  // 覆盖明细（数量/单价可改，删除可发生）
+  await sb.from('order_items').delete().eq('order_id', CURRENT_ORDER.id);
+  if (ORDER_ITEMS.length){
+    const { error:e2 } = await sb.from('order_items').insert(ORDER_ITEMS.map(it=>({
+      order_id: CURRENT_ORDER.id, sku: it.sku, name_snapshot: it.name_snapshot,
+      qty: it._qty, unit_price_snapshot: it._price, line_total: it._qty*it._price
+    })));
+    if (e2) toast('明细保存失败：'+e2.message);
+  }
+  toast('已保存 · 状态：'+ST_MAP[status][0]);
+  $('ordDrawer').classList.add('hidden');
+  await boot();
+  if (DINGTALK_WEBHOOK && status==='confirmed') notifyDing(`✅ ${CURRENT_ORDER.order_no} 已确认，€${total.toFixed(2)}`);
+}
+
+async function notifyDing(text){
+  try{ await fetch(DINGTALK_WEBHOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({msgtype:'text',text:{content:text}})}); }catch(e){}
+}
+
+function printDeliveryNote(){
+  if(!CURRENT_ORDER) return;
+  const o = CURRENT_ORDER;
+  const sub = parseFloat($('ordTotal').dataset.sub||'0');
+  const dis = parseFloat($('ordDiscount').value||'0');
+  const total = Math.max(0, sub - dis);
+  const rows = ORDER_ITEMS.map(it=>`<tr><td>${it.sku}</td><td>${it.name_snapshot}</td><td style="text-align:center">${it._qty}</td><td style="text-align:right">€${it._price.toFixed(2)}</td><td style="text-align:right">€${(it._qty*it._price).toFixed(2)}</td></tr>`).join('');
+  const w = window.open('','_blank','width=800,height=1000');
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Bon de livraison ${o.order_no}</title>
+    <style>body{font-family:-apple-system,Segoe UI,Arial;padding:32px;color:#111}h1{font-size:20px;margin:0 0 4px}
+    .mut{color:#666;font-size:13px}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}
+    th,td{border-bottom:1px solid #ccc;padding:8px 6px;text-align:left}th{background:#f3f3f3}
+    .tot{margin-top:16px;text-align:right;font-size:16px}.tot b{font-size:20px}
+    .grid2{display:flex;justify-content:space-between;margin-top:14px;font-size:13px}
+    .sig{margin-top:60px;display:flex;justify-content:space-between;font-size:13px}
+    .sig div{width:45%;border-top:1px solid #333;padding-top:6px}</style></head><body>
+    <h1>Bon de livraison / 送货单</h1>
+    <div class="mut">${o.order_no} · ${new Date(o.created_at).toLocaleString('zh-CN')}</div>
+    <div class="grid2"><div><b>Livré à</b><br>${o.customer_company||''}<br>${o.delivery_address||''}<br>${o.customer_phone||''}</div>
+    <div><b>Créneau</b><br>${o.delivery_time_pref||''}<br><br>Paiement: espèces / virement</div></div>
+    ${o.pay_reference?`<div class="mut" style="margin-top:10px">Communication structurée (virement): <b>${o.pay_reference}</b></div>`:''}
+    <table><thead><tr><th>SKU</th><th>Désignation</th><th style="text-align:center">Qté</th><th style="text-align:right">P.U.</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <div class="tot">Sous-total €${sub.toFixed(2)}${dis?`<br>Remise −€${dis.toFixed(2)}`:''}<br>À payer: <b>€${total.toFixed(2)}</b></div>
+    ${o.note?`<div class="mut" style="margin-top:12px">Note: ${o.note}</div>`:''}
+    <div class="sig"><div>Signature vendeur</div><div>Signature client</div></div>
+    <script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+
+// ---- Reports / CSV export ----
+function initReportDates(){
+  const d = new Date();
+  const ymd = d.toISOString().slice(0,10);
+  const ym = ymd.slice(0,7);
+  if ($('repDay')) $('repDay').value = ymd;
+  if ($('repMonth')) $('repMonth').value = ym;
+}
+function csvCell(v){
+  v = (v==null?'':String(v));
+  return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v;
+}
+function csvDownload(filename, rows){
+  const text = "\uFEFF" + rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob([text], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 200);
+}
+const PM_LABEL = {cash:'现金', transfer:'银行转账', bancontact:'Bancontact在线'};
+function pmOf(o){
+  if (o.payment_method && PM_LABEL[o.payment_method]) return PM_LABEL[o.payment_method];
+  if (o.mollie_payment_status==='paid') return 'Bancontact在线';
+  return o.status==='paid' ? '现金' : '未收';
+}
+async function exportDeliveryDay(){
+  const day = $('repDay').value || new Date().toISOString().slice(0,10);
+  const start = new Date(day + 'T00:00:00'); const end = new Date(day + 'T23:59:59.999');
+  let data;
+  if (DEMO){
+    data = demoRead().orders
+      .filter(o=>['pending','confirmed','shipping'].includes(o.status) && new Date(o.created_at)>=start && new Date(o.created_at)<=end)
+      .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+  } else {
+    const r = await sb.from('orders')
+      .select('*, order_items(*), profiles(*)')
+      .gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+      .in('status', ['pending','confirmed','shipping'])
+      .order('created_at', {ascending:true});
+    data = r.data;
+  }
+  if (!data || !data.length) return toast('该日期没有待送订单');
+  const head = ['订单号','下单时间','客户公司','联系人','电话','送货地址','时段','收款号','金额€','明细'];
+  const rows = [head];
+  let sum = 0;
+  data.forEach(o=>{
+    const c = o.profiles||{};
+    const items = (o.order_items||[]).map(it=>`${it.qty}×${it.name_snapshot}(${it.sku})`).join(' | ');
+    sum += parseFloat(o.total)||0;
+    rows.push([o.order_no, new Date(o.created_at).toLocaleString('zh-CN'), c.company||'', c.contact_name||'', c.phone||'',
+      o.delivery_address||'', o.delivery_time_pref||'', o.pay_reference||'', (parseFloat(o.total)||0).toFixed(2), items]);
+  });
+  rows.push(['合计','','','','','','','', sum.toFixed(2), `共 ${data.length} 单`]);
+  csvDownload(`送货汇总_${day}.csv`, rows);
+  toast(`已导出 ${data.length} 单 · 合计 €${sum.toFixed(2)}`);
+}
+async function exportMonthReconcile(){
+  const ym = $('repMonth').value || new Date().toISOString().slice(0,7);
+  const start = new Date(ym + '-01T00:00:00');
+  const end = new Date(ym.slice(0,4), parseInt(ym.slice(5,7)), 1, 0,0,0,0); // 下月1号前一刻
+  let data;
+  if (DEMO){
+    data = demoRead().orders
+      .filter(o=>new Date(o.created_at)>=start && new Date(o.created_at)<=end)
+      .sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+  } else {
+    const r = await sb.from('orders')
+      .select('*, order_items(*), profiles(*)')
+      .gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+      .order('created_at', {ascending:true});
+    data = r.data;
+  }
+  if (!data || !data.length) return toast('该月份没有订单');
+  const head = ['订单号','客户公司','下单','收款时间','金额€','收款方式','Mollie状态','收款号','订单状态'];
+  const rows = [head];
+  let total=0, cash=0, transfer=0, bc=0, unpaid=0;
+  data.forEach(o=>{
+    const c=o.profiles||{}; const amt = parseFloat(o.total)||0; total+=amt;
+    const pm = pmOf(o);
+    if (o.status!=='paid' && o.status!=='cancelled') unpaid+=amt;
+    else if (pm==='现金') cash+=amt; else if (pm==='银行转账') transfer+=amt; else if (pm==='Bancontact在线') bc+=amt;
+    rows.push([o.order_no, c.company||'', new Date(o.created_at).toLocaleDateString('zh-CN'),
+      o.paid_at? new Date(o.paid_at).toLocaleString('zh-CN'):'', amt.toFixed(2), pm,
+      o.mollie_payment_status||'', o.pay_reference||'', ST_MAP[o.status]?ST_MAP[o.status][0]:o.status]);
+  });
+  rows.push([]);
+  rows.push(['汇总','本月合计','','', total.toFixed(2), '','','', `${data.length} 单`]);
+  rows.push(['','现金已收','','', cash.toFixed(2)]);
+  rows.push(['','银行转账已收','','', transfer.toFixed(2)]);
+  rows.push(['','Bancontact已收','','', bc.toFixed(2)]);
+  rows.push(['','尚未收款(待确认/已确认/送货中)','','', unpaid.toFixed(2)]);
+  csvDownload(`回款对账_${ym}.csv`, rows);
+  toast(`已导出 ${data.length} 单 · 合计 €${total.toFixed(2)}`);
+}
+
+// ---- Products ----
+async function loadProducts(){
+  // PostgREST caps rows per request (default 1000): page through so 10k+ SKUs load fully.
+  const all = []; let from = 0;
+  for (;;){
+    const { data, error } = await sb.from('products').select('*').order('sku').range(from, from+999);
+    if (error){ console.error(error); break; }
+    all.push(...(data||[]));
+    if (!data || data.length < 1000) break;
+    from += 1000;
+    if (from > 100000) break;
+  }
+  PRODUCTS = all; renderProducts();
+}
+let PROD_PAGE = 1; const PROD_PS = 100;
+$('prodSearch').addEventListener('input', ()=>{PROD_PAGE=1;renderProducts();});
+$('prodCat').addEventListener('change', ()=>{PROD_PAGE=1;renderProducts();});
+function renderProducts(){
+  const q = $('prodSearch').value.toLowerCase(), c = $('prodCat').value;
+  const full = PRODUCTS.filter(p=>(!c||p.category===c) && (!q||p.sku.toLowerCase().includes(q)||(p.name_fr||'').toLowerCase().includes(q)||(p.brand||'').toLowerCase().includes(q)));
+  const PROD_TOTAL = full.length;
+  const pages = Math.max(1, Math.ceil(PROD_TOTAL / PROD_PS));
+  if (PROD_PAGE > pages) PROD_PAGE = pages;
+  if (PROD_PAGE < 1) PROD_PAGE = 1;
+  const list = full.slice((PROD_PAGE-1)*PROD_PS, PROD_PAGE*PROD_PS);
+  const numIn = (sku,col,val)=>`<input type="number" step="0.01" value="${val??''}" onchange="updField('${sku}','${col}',this.value)" style="width:78px;padding:4px;border:1px solid var(--line);border-radius:6px;text-align:right">`;
+  const txtIn = (sku,col,val)=>`<input type="text" value="${(val??'').replace(/"/g,'&quot;')}" onchange="updField('${sku}','${col}',this.value)" style="width:90px;padding:4px;border:1px solid var(--line);border-radius:6px">`;
+  $('prodBody').innerHTML = list.map(p=>{
+    const bdg = [];
+    if (p.is_new) bdg.push('<span style="background:#dcfce7;color:#166534;border-radius:6px;padding:1px 6px;font-size:11px;margin-right:4px">新品</span>');
+    if (p.is_bestseller) bdg.push('<span style="background:#ffedd5;color:#9a3412;border-radius:6px;padding:1px 6px;font-size:11px;margin-right:4px">热销</span>');
+    if (p.stock_hint==='low') bdg.push('<span style="background:#fee2e2;color:#991b1b;border-radius:6px;padding:1px 6px;font-size:11px">低库存</span>');
+    return `<tr>
+    <td><b>${p.sku}</b>${p.image_url?` <img src="${p.image_url}" style="height:26px;width:26px;object-fit:cover;border-radius:5px;vertical-align:middle" onerror="this.style.display='none'">`:''}${bdg.length?`<div style="margin-top:4px">${bdg.join('')}</div>`:''}</td><td>${catZh(p.category)}</td><td>${p.name_fr}</td>
+    <td>${txtIn(p.sku,'brand',p.brand)}</td>
+    <td>${numIn(p.sku,'price_base',p.price_base)}</td>
+    <td>${numIn(p.sku,'msrp',p.msrp)}</td>
+    <td>${p.moq}</td><td>${p.carton_qty||''}</td>
+    <td style="font-size:11px;color:var(--muted)">${(p.tiers||[]).map(x=>x.qty+':'+x.unit).join(' · ')||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="act" onclick="toggleFlag('${p.sku}','is_new')" style="${p.is_new?'background:#dcfce7;color:#166534':''}">新品</button>
+      <button class="act" onclick="toggleFlag('${p.sku}','is_bestseller')" style="${p.is_bestseller?'background:#ffedd5;color:#9a3412':''}">热销</button>
+    </td>
+    <td><button class="act" onclick="toggleActive('${p.sku}',${!p.active})">${p.active?'下架':'上架'}</button></td></tr>`;
+  }).join('') || '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:20px">无匹配商品</td></tr>';
+  renderProdPager(PROD_TOTAL);
+}
+function renderProdPager(total){
+  const el = $('prodPager'); if (!el) return;
+  const pages = Math.max(1, Math.ceil(total / PROD_PS));
+  if (PROD_PAGE > pages) PROD_PAGE = pages;
+  const from = total ? (PROD_PAGE-1)*PROD_PS + 1 : 0;
+  const to = Math.min(total, PROD_PAGE*PROD_PS);
+  const btn = (label, dis, delta)=>`<button class="act" ${dis?'disabled':''} onclick="prodPage(${delta})">${label}</button>`;
+  el.innerHTML = `${btn('‹ 上一页', PROD_PAGE<=1, -1)}<span style="color:var(--muted);font-size:13px">${from}–${to} / ${total} 条 · 第 ${PROD_PAGE}/${pages} 页</span>${btn('下一页 ›', PROD_PAGE>=pages, 1)}`;
+}
+function prodPage(delta){ PROD_PAGE += delta; renderProducts(); }
+async function updField(sku, col, v){
+  const val = (col==='brand') ? (v||null) : ((v===''||v==null) ? null : parseFloat(v));
+  if (DEMO){ const p=PRODUCTS.find(x=>x.sku===sku); if(p){ p[col]=val; renderProducts(); } return toast('🧪 演示模式：仅本地预览，不写库'); }
+  const payload = {}; payload[col] = val; payload.updated_at = new Date().toISOString();
+  const { error } = await sb.from('products').update(payload).eq('sku',sku);
+  if (error) return toast('更新失败：'+error.message);
+  toast(sku+' '+col+' 已更新'); loadProducts();
+}
+async function toggleFlag(sku, col){
+  const p = PRODUCTS.find(x=>x.sku===sku); if(!p) return;
+  if (DEMO){ p[col]=!p[col]; renderProducts(); return toast('🧪 演示模式：仅本地预览，不写库'); }
+  const payload = {}; payload[col] = !p[col]; payload.updated_at = new Date().toISOString();
+  const { error } = await sb.from('products').update(payload).eq('sku',sku);
+  if (error) return toast('更新失败：'+error.message);
+  loadProducts();
+}
+async function toggleActive(sku, active){
+  if (DEMO){ const p=PRODUCTS.find(x=>x.sku===sku); if(p){ p.active=!active; renderProducts(); } return toast('🧪 演示模式：仅本地预览，不写库'); }
+  await sb.from('products').update({active: !active}).eq('sku',sku); loadProducts();
+}
+const IMG_BUCKET = 'product-images';
+async function uploadImages(){
+  const files = Array.from($('imgFiles').files || []);
+  if (!files.length) return toast('请先选择图片');
+  if (DEMO){ $('imgMsg').textContent='🧪 演示模式不支持上传（需 Supabase Storage）'; return toast('演示模式：不上传图片'); }
+  const overwrite = $('imgOverwrite').checked;
+  const msg = $('imgMsg');
+  let ok=0, skip=0, fail=0; const unmatched=[];
+  msg.textContent = `处理 ${files.length} 张…`;
+  for (const f of files){
+    const base = f.name.replace(/\.[^.]+$/,'').toUpperCase().trim();
+    const ext = ((f.name.match(/\.(\w+)$/) || [,'jpg'])[1] || 'jpg').toLowerCase();
+    const p = PRODUCTS.find(x => (x.sku||'').toUpperCase() === base);
+    if (!p){ unmatched.push(f.name); continue; }
+    if (!overwrite && p.image_url){ skip++; continue; }
+    msg.textContent = `上传 ${ok+1}/${files.length}：${p.sku}`;
+    const path = `products/${p.sku}.${ext}`;
+    const { error } = await sb.storage.from(IMG_BUCKET).upload(path, f, { contentType: f.type || ('image/'+ext), upsert: overwrite });
+    if (error){ fail++; msg.textContent = `✗ ${f.name}: ${error.message}`; continue; }
+    const { data } = sb.storage.from(IMG_BUCKET).getPublicUrl(path);
+    await sb.from('products').update({ image_url: data.publicUrl, updated_at: new Date().toISOString() }).eq('sku', p.sku);
+    ok++;
+  }
+  let line = `成功 ${ok}，跳过 ${skip}，失败 ${fail}`;
+  if (unmatched.length) line += `；未匹配 SKU ${unmatched.length} 个：${unmatched.slice(0,8).join(', ')}${unmatched.length>8?' …':''}`;
+  msg.textContent = line; toast('图片处理完成');
+  $('imgFiles').value='';
+  loadProducts();
+}
+async function importCsv(){
+  const f = $('csvFile').files[0]; if (!f) return toast('请先选择文件');
+  const text = await f.text();
+  const lines = text.split(/\r?\n/).filter(l=>l.trim());
+  const head = lines[0].split(',').map(s=>s.trim());
+  const req = ['sku','category','name_fr','price_base','moq'];
+  for (const k of req) if (!head.includes(k)) return toast('CSV 缺少必需列：'+k);
+  if (DEMO){
+    const rows = adminParseCsv(text);
+    const bySku = {}; PRODUCTS.forEach(p=>bySku[p.sku]=p);
+    rows.forEach(r=>bySku[r.sku]=r);
+    PRODUCTS = Object.values(bySku).sort((a,b)=>String(a.sku).localeCompare(String(b.sku)));
+    renderProducts();
+    $('csvMsg').textContent = `🧪 ${new Date().toLocaleString('zh-CN')} 演示导入 ${rows.length} 条（仅本地预览，不写库），当前共 ${PRODUCTS.length} 条`;
+    return toast(`演示导入 ${rows.length} 条`);
+  }
+  let updated = 0, failed = 0;
+  for (const raw of lines.slice(1)){
+    const cells = parseCsvLine(raw);
+    const r = Object.fromEntries(head.map((h,i)=>[h, cells[i]||'']));
+    if (!r.sku) continue;
+    const tiers = (r.tiers||'').split(';').filter(Boolean).map(x=>{const [q,u]=x.split(':');return {qty:+q, unit:+u};});
+    const toBool = v => ['1','true','yes','y','是','on'].includes(String(v||'').trim().toLowerCase());
+    const images = (r.images||'').split('|').map(s=>s.trim()).filter(Boolean);
+    const { error } = await sb.from('products').upsert({
+      sku:r.sku, category:r.category, name_fr:r.name_fr, name_nl:r.name_nl, name_en:r.name_en,
+      price_base: parseFloat(r.price_base)||0, moq: parseInt(r.moq)||1, carton_qty: parseInt(r.carton_qty)||null,
+      uom: r.uom||'pce', tiers, stock_hint: r.stock_hint||'ok', image_url: r.image_url||null, active: (r.active||'true')!=='false',
+      msrp: (r.msrp===''||r.msrp==null) ? null : (parseFloat(r.msrp)||null),
+      brand: (r.brand||'').trim()||null,
+      is_new: toBool(r.is_new), is_bestseller: toBool(r.is_bestseller),
+      images: images.length ? images : []
+    });
+    if (error) failed++; else updated++;
+  }
+  toast(`导入完成 ${updated} 条${failed?' · 失败 '+failed+' 条':''}`);
+  $('csvMsg').textContent = `${new Date().toLocaleString('zh-CN')} 导入 ${updated} 条${failed?'，失败 '+failed:''}`;
+  loadProducts();
+}
+function parseCsvLine(line){
+  const out=[]; let cur='', inQ=false;
+  for (let i=0;i<line.length;i++){
+    const ch=line[i];
+    if (inQ){ if (ch==='"'){ if (line[i+1]==='"'){cur+='"';i++;} else inQ=false; } else cur+=ch; }
+    else { if (ch===',') {out.push(cur);cur='';} else if (ch==='"') inQ=true; else cur+=ch; }
+  }
+  out.push(cur); return out;
+}
+
+// ---- Customers ----
+async function loadCustomers(){
+  const { data } = await sb.from('profiles').select('*').neq('role','admin').order('created_at',{ascending:false});
+  CUSTOMERS = data||[];
+  $('custBody').innerHTML = CUSTOMERS.map(c=>`<tr>
+    <td>${c.company||''}</td><td>${c.email||''}</td><td>${c.phone||''}</td><td>${c.address||''}</td>
+    <td><span class="tag ${c.status==='active'?'d':'p'}">${c.status}</span></td>
+    <td>
+      <button class="act" onclick="toggleCust('${c.id}','${c.status}')">${c.status==='active'?'停用':'启用'}</button>
+      <button class="act" onclick="openPrices('${c.id}','${(c.company||c.email||'').replace(/'/g,'')}')">专属价</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:20px">还没有客户，去客户端邀请他们注册</td></tr>';
+}
+async function toggleCust(id, cur){
+  await sb.from('profiles').update({status: cur==='active'?'disabled':'active'}).eq('id',id); loadCustomers();
+}
+let PRICE_CID = null;
+async function openPrices(cid, label){
+  PRICE_CID = cid;
+  $('priceHead').textContent = '专属价 · ' + (label||'');
+  const { data:ovr } = await sb.from('customer_prices').select('*').eq('customer_id', cid);
+  const map = {}; (ovr||[]).forEach(x=>map[x.sku]=x.unit_price);
+  $('priceBody').innerHTML = PRODUCTS.map(p=>`<tr>
+    <td>${p.sku}</td><td>${p.name_fr}</td><td>€${p.price_base}</td>
+    <td><input class="p" style="width:90px;padding:4px;border:1px solid var(--line);border-radius:6px;text-align:right"
+      data-sku="${p.sku}" value="${map[p.sku]!=null?map[p.sku]:''}" placeholder="—"></td>
+  </tr>`).join('');
+  $('priceDrawer').classList.remove('hidden');
+}
+async function savePrices(){
+  if(!PRICE_CID) return;
+  const inputs = $('priceBody').querySelectorAll('input[data-sku]');
+  const rows = [];
+  for (const el of inputs){
+    const v = parseFloat(el.value);
+    if (!isNaN(v)) rows.push({sku: el.dataset.sku, customer_id: PRICE_CID, unit_price: v, updated_at:new Date().toISOString()});
+  }
+  await sb.from('customer_prices').delete().eq('customer_id', PRICE_CID);
+  if (rows.length){ const { error } = await sb.from('customer_prices').upsert(rows, {onConflict:'sku,customer_id'}); if(error) return toast('保存失败：'+error.message); }
+  toast('专属价已保存 ('+rows.length+' 款)');
+  $('priceDrawer').classList.add('hidden');
+}
+function addCustomer(){
+  alert('推荐做法：直接把「客户邀请码」发给老客户，他们自己在客户端注册即可。\n\n如需代他们开通，请告诉我 agent 一份名单（公司名+邮箱），我可以写一个 Supabase Edge Function 批量 createUser。');
+}
+
+// ---- auto-boot if session persists ----
+(async ()=>{ if (DEMO){ boot(); return; } const { data:{ user } } = await sb.auth.getUser(); if (user) doLogin(); })();
+</script>
+</body>
+</html>
