@@ -1860,7 +1860,7 @@ document.getElementById('submitOrder').onclick = async ()=>{
   document.getElementById('shipAddr').value=''; document.getElementById('shipTime').value=''; document.getElementById('shipNote').value='';
   try {
     const { data: ord } = await sb.from('orders')
-      .select('order_no,total,pay_reference,bank_link').eq('id', data).single();
+      .select('id,order_no,total,pay_reference,bank_link').eq('id', data).single();
     if (ord) openPaySheet(ord);
     else toast(t('msg.orderSent'));
   } catch(e){ toast(t('msg.orderSent')); }
